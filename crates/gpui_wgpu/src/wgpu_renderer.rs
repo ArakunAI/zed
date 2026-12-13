@@ -1043,16 +1043,21 @@ impl WgpuRenderer {
         self.surface_config.width = clamped_width.max(1);
         self.surface_config.height = clamped_height.max(1);
 
+        // wgpu panics, instead of returning an error, when it polls a lost device. A lost
+        // device has no work in flight, and the window recovers it before the next frame.
+        let device_lost = self.device_lost();
         let Some(core) = self.core_mut() else {
             return;
         };
         let resources = &mut core.resources;
 
         // Wait for any in-flight GPU work to complete before destroying textures
-        if let Err(e) = resources.device.poll(wgpu::PollType::Wait {
-            submission_index: None,
-            timeout: None,
-        }) {
+        if !device_lost
+            && let Err(e) = resources.device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })
+        {
             warn!("Failed to poll device during resize: {e:?}");
         }
 
