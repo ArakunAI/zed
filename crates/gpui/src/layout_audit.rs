@@ -52,13 +52,13 @@ pub(crate) fn enter(
     at: Option<&'static core::panic::Location<'static>>,
 ) {
     let px = |p: Pixels| p.as_f32();
-    let r = style.corner_radii.clone().to_pixels(rem);
-    let border = style.border_widths.clone().to_pixels(rem);
+    let r = style.corner_radii.to_pixels(rem);
+    let border = style.border_widths.to_pixels(rem);
     let parent_size = size(
         AbsoluteLength::Pixels(bounds.size.width),
         AbsoluteLength::Pixels(bounds.size.height),
     );
-    let pad = style.padding.clone().to_pixels(parent_size, rem);
+    let pad = style.padding.to_pixels(parent_size, rem);
     let rec = Rec {
         parent: -1,
         b: [
