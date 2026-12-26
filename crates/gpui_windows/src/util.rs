@@ -1,6 +1,5 @@
 use std::sync::OnceLock;
 
-use anyhow::Context;
 use gpui_util::ResultExt;
 use windows::{
     UI::{
@@ -8,10 +7,10 @@ use windows::{
         ViewManagement::{UIColorType, UISettings},
     },
     Win32::{
-        Foundation::*, Graphics::Dwm::*, System::LibraryLoader::LoadLibraryA,
+        Foundation::*, Graphics::Dwm::*, System::SystemInformation::OSVERSIONINFOW,
         UI::WindowsAndMessaging::*,
     },
-    core::{BOOL, PCSTR},
+    core::BOOL,
 };
 
 use crate::*;
@@ -131,8 +130,12 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
 }
 
 /// Keeps Windows 11 from rounding a window's corners and drawing a border
-/// around it, for windows that draw their own shape. Older Windows ignore it.
-pub(crate) fn drop_dwm_frame(hwnd: HWND) {
+/// around it, for windows that draw their own shape.
+pub(crate) fn drop_dwm_frame(hwnd: HWND, windows_build_number: u32) {
+    // Both attributes exist only on Windows 11 (build 22000) or later.
+    if windows_build_number < 22000 {
+        return;
+    }
     let corners = DWMWCP_DONOTROUND;
     let border = DWMWA_COLOR_NONE;
     // SAFETY: each pointer is to a local that outlives the call, and the size
@@ -199,18 +202,18 @@ fn is_color_light(color: &Color) -> bool {
     ((5 * color.G as u32) + (2 * color.R as u32) + color.B as u32) > (8 * 128)
 }
 
-pub(crate) fn with_dll_library<R, F>(dll_name: PCSTR, f: F) -> Result<R>
-where
-    F: FnOnce(HMODULE) -> Result<R>,
-{
-    let library = unsafe {
-        LoadLibraryA(dll_name).with_context(|| format!("Loading dll: {}", dll_name.display()))?
+/// Returns the build number of the running Windows OS, or 0 if it can't be determined.
+pub(crate) fn windows_build_number() -> u32 {
+    let mut version = OSVERSIONINFOW {
+        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
     };
-    let result = f(library);
-    unsafe {
-        FreeLibrary(library)
-            .with_context(|| format!("Freeing dll: {}", dll_name.display()))
-            .log_err();
+    // `RtlGetVersion` is used over `GetVersionEx`, which lies about the version for
+    // applications that aren't manifested for it.
+    let status = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };
+    if let Err(error) = status.ok() {
+        log::error!("Failed to query the Windows version: {error}");
+        return 0;
     }
-    result
+    version.dwBuildNumber
 }

@@ -67,11 +67,23 @@ pub(crate) fn enter(
             px(bounds.size.width),
             px(bounds.size.height),
         ],
-        r: [px(r.top_left), px(r.top_right), px(r.bottom_right), px(r.bottom_left)],
-        border: [px(border.top), px(border.right), px(border.bottom), px(border.left)],
+        r: [
+            px(r.top_left),
+            px(r.top_right),
+            px(r.bottom_right),
+            px(r.bottom_left),
+        ],
+        border: [
+            px(border.top),
+            px(border.right),
+            px(border.bottom),
+            px(border.left),
+        ],
         pad: [px(pad.top), px(pad.right), px(pad.bottom), px(pad.left)],
         bg: style.background.is_some(),
-        at: at.map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default(),
+        at: at
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default(),
     };
     STATE.with(|s| {
         let mut s = s.borrow_mut();
