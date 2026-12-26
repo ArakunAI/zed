@@ -79,7 +79,9 @@ pub(crate) fn copy_into(
             depth_or_array_layers: 1,
         },
     );
-    let submission = queue.submit([encoder.finish()]);
+    let submission = queue
+        .submit([encoder.finish()])
+        .context("the copy did not start")?;
     // The producer may reuse the buffer as soon as we return.
     device
         .poll(wgpu::PollType::Wait {
@@ -170,6 +172,7 @@ unsafe fn import(
         format,
         usage: wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     };
     let hal_desc = wgpu::hal::TextureDescriptor {
         label: Some("dmabuf"),
@@ -181,6 +184,7 @@ unsafe fn import(
         usage: wgpu::TextureUses::COPY_SRC,
         memory_flags: wgpu::hal::MemoryFlags::empty(),
         view_formats: vec![],
+        texture_binding_view_dimension: None,
     };
     // wgpu destroys the image and frees the memory when the texture drops.
     let hal_texture = unsafe {
